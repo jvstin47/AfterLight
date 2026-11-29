@@ -153,8 +153,8 @@ For complete technical specifications, consult [docs/ARCHITECTURE_AND_FOLDER_STR
 ### Local Development Setup
 ```bash
 # 1. Clone repository
-git clone https://github.com/justin/Afterlight.git
-cd Afterlight
+git clone https://github.com/jvstin47/AfterLight.git
+cd AfterLight
 
 # 2. Configure environment
 cp .env.example .env
