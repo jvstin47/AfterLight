@@ -60,202 +60,202 @@ async function init() {
     // Initialize Global Runtime Error Boundary
     errorBoundary.init();
 
-  const canvas = document.getElementById('webgl-canvas');
-  const markersLayer = document.getElementById('markers-layer');
-  const approachContainer = document.getElementById('approach-container');
-  const hudContainer = document.getElementById('hud-container');
-  const dossierContainer = document.getElementById('dossier-container');
-  const traverseContainer = document.getElementById('traverse-container');
-  const expeditionsContainer = document.getElementById('expeditions-container');
-  const fallbackContainer = document.getElementById('fallback-container');
+    const canvas = document.getElementById('webgl-canvas');
+    const markersLayer = document.getElementById('markers-layer');
+    const approachContainer = document.getElementById('approach-container');
+    const hudContainer = document.getElementById('hud-container');
+    const dossierContainer = document.getElementById('dossier-container');
+    const traverseContainer = document.getElementById('traverse-container');
+    const expeditionsContainer = document.getElementById('expeditions-container');
+    const fallbackContainer = document.getElementById('fallback-container');
 
-  // Verify WebGL capability
-  if (!isWebGLAvailable()) {
-    logger.warn('WebGL is not supported on this device. Initializing archival fallback mode.');
-    store.dispatch(ActionTypes.SET_WEBGL_SUPPORT, false);
-    if (canvas) canvas.style.display = 'none';
-    await renderFallback(fallbackContainer);
-    return;
-  }
-
-  // Initialize 3D Scene
-  let scene;
-  try {
-    scene = new LunarScene(canvas, markersLayer);
-    scene.start();
-    store.dispatch(ActionTypes.SET_LOADING, false);
-  } catch (err) {
-    errorBoundary.handleError(err, 'SceneInitFailure');
-    await renderFallback(fallbackContainer);
-    return;
-  }
-
-  // Start Background Telemetry Ingestion
-  telemetryService.fetchTelemetry();
-
-  // Initialize Primary UI Controllers
-  new ApproachOverlay(approachContainer);
-  const hudController = new HUDController(hudContainer);
-
-  const vidiconContainer = document.getElementById('vidicon-container');
-  if (vidiconContainer) {
-    new VidiconOverlay(vidiconContainer);
-  }
-
-  // Initialize Astronaut UI Component Suite
-  new MissionAudioCapsule();
-  new NavRail();
-  new QuickSearch();
-  new MissionStatsCard();
-
-  // Lazy-loaded Modal Singletons
-  let dossierDrawerInstance = null;
-  async function getDossierDrawer() {
-    if (!dossierDrawerInstance) {
-      const { DossierDrawer } = await import('./ui/DossierDrawer.js');
-      dossierDrawerInstance = new DossierDrawer(dossierContainer);
-    }
-    return dossierDrawerInstance;
-  }
-
-  let traverseModalInstance = null;
-  async function getTraverseModal() {
-    if (!traverseModalInstance) {
-      const { TraverseModal } = await import('./ui/TraverseModal.js');
-      traverseModalInstance = new TraverseModal(traverseContainer);
-    }
-    return traverseModalInstance;
-  }
-
-  let expeditionsModalInstance = null;
-  async function getExpeditionsModal() {
-    if (!expeditionsModalInstance) {
-      const { ExpeditionsModal } = await import('./ui/ExpeditionsModal.js');
-      expeditionsModalInstance = new ExpeditionsModal(expeditionsContainer);
-    }
-    return expeditionsModalInstance;
-  }
-
-  // Wire Lifecycle Events & State Machine
-  eventBus.on('approach:complete', ({ immediate }) => {
-    stateMachine.transitionTo(STATES.ENVIRONMENT);
-
-    // Reveal HUD
-    if (hudContainer) {
-      hudContainer.style.display = 'flex';
-      hudController.show();
+    // Verify WebGL capability
+    if (!isWebGLAvailable()) {
+      logger.warn('WebGL is not supported on this device. Initializing archival fallback mode.');
+      store.dispatch(ActionTypes.SET_WEBGL_SUPPORT, false);
+      if (canvas) canvas.style.display = 'none';
+      await renderFallback(fallbackContainer);
+      return;
     }
 
-    // Reveal surface waypoint markers once descending to the landing site
-    if (scene?.waypointMarkers) {
-      setTimeout(() => {
-        scene.waypointMarkers.setVisible(true, true);
-      }, immediate ? 300 : 1600);
+    // Initialize 3D Scene
+    let scene;
+    try {
+      scene = new LunarScene(canvas, markersLayer);
+      scene.start();
+      store.dispatch(ActionTypes.SET_LOADING, false);
+    } catch (err) {
+      errorBoundary.handleError(err, 'SceneInitFailure');
+      await renderFallback(fallbackContainer);
+      return;
     }
 
-    // Camera descend to site overview
-    const duration = immediate ? 800 : 3200;
-    scene.cameraController.setPreset('OVERVIEW', duration);
-  });
+    // Start Background Telemetry Ingestion
+    telemetryService.fetchTelemetry();
 
-  eventBus.on('artifact:selected', async ({ artifact }) => {
-    if (stateMachine.current === STATES.ENVIRONMENT || stateMachine.current === STATES.APPROACH) {
-      stateMachine.transitionTo(STATES.INSPECTION, artifact);
+    // Initialize Primary UI Controllers
+    new ApproachOverlay(approachContainer);
+    const hudController = new HUDController(hudContainer);
+
+    const vidiconContainer = document.getElementById('vidicon-container');
+    if (vidiconContainer) {
+      new VidiconOverlay(vidiconContainer);
     }
-    const drawer = await getDossierDrawer();
-    drawer.open(artifact);
-  });
 
-  eventBus.on('ui:traverse:toggle', async () => {
-    const modal = await getTraverseModal();
-    modal.toggle();
-  });
+    // Initialize Astronaut UI Component Suite
+    new MissionAudioCapsule();
+    new NavRail();
+    new QuickSearch();
+    new MissionStatsCard();
 
-  eventBus.on('ui:expeditions:toggle', async () => {
-    const modal = await getExpeditionsModal();
-    modal.toggle();
-  });
-
-  eventBus.on('ui:expeditions:open', async (siteId) => {
-    const modal = await getExpeditionsModal();
-    modal.open();
-    if (siteId) {
-      modal.openSite(siteId);
+    // Lazy-loaded Modal Singletons
+    let dossierDrawerInstance = null;
+    async function getDossierDrawer() {
+      if (!dossierDrawerInstance) {
+        const { DossierDrawer } = await import('./ui/DossierDrawer.js');
+        dossierDrawerInstance = new DossierDrawer(dossierContainer);
+      }
+      return dossierDrawerInstance;
     }
-  });
 
-  eventBus.on('ui:expeditions:open-flags', async () => {
-    const modal = await getExpeditionsModal();
-    modal.open();
-    modal.switchToMode('flags');
-  });
-
-  eventBus.on('ui:expeditions:open-science', async () => {
-    const modal = await getExpeditionsModal();
-    modal.open();
-    modal.switchToMode('science');
-  });
-
-  eventBus.on('ui:expeditions:open-geology', async () => {
-    const modal = await getExpeditionsModal();
-    modal.open();
-    modal.switchToMode('geology');
-  });
-
-  eventBus.on('ui:expeditions:close', () => {
-    if (expeditionsModalInstance) {
-      expeditionsModalInstance.close();
+    let traverseModalInstance = null;
+    async function getTraverseModal() {
+      if (!traverseModalInstance) {
+        const { TraverseModal } = await import('./ui/TraverseModal.js');
+        traverseModalInstance = new TraverseModal(traverseContainer);
+      }
+      return traverseModalInstance;
     }
-  });
 
-  eventBus.on('dossier:closed', () => {
-    if (stateMachine.current === STATES.INSPECTION) {
+    let expeditionsModalInstance = null;
+    async function getExpeditionsModal() {
+      if (!expeditionsModalInstance) {
+        const { ExpeditionsModal } = await import('./ui/ExpeditionsModal.js');
+        expeditionsModalInstance = new ExpeditionsModal(expeditionsContainer);
+      }
+      return expeditionsModalInstance;
+    }
+
+    // Wire Lifecycle Events & State Machine
+    eventBus.on('approach:complete', ({ immediate }) => {
       stateMachine.transitionTo(STATES.ENVIRONMENT);
-      scene?.waypointMarkers?.setActive(null);
-    }
-  });
 
-  // Global Keyboard Shortcuts
-  window.addEventListener('keydown', (e) => {
-    // Ignore keystrokes when typing inside form inputs
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      // Reveal HUD
+      if (hudContainer) {
+        hudContainer.style.display = 'flex';
+        hudController.show();
+      }
 
-    switch (e.key) {
-      case KEYBOARD_SHORTCUTS.CAMERA_1:
-        navigationService.setPreset('OVERVIEW');
-        break;
-      case KEYBOARD_SHORTCUTS.CAMERA_2:
-        navigationService.setPreset('EYE_LEVEL');
-        break;
-      case KEYBOARD_SHORTCUTS.CAMERA_3:
-        navigationService.setPreset('SURVEYOR_RIM');
-        break;
-      case KEYBOARD_SHORTCUTS.CAMERA_4:
-        navigationService.setPreset('ALSEP_SITE');
-        break;
-      case KEYBOARD_SHORTCUTS.CAMERA_5:
-        navigationService.setPreset('CELESTIAL_EARTH');
-        break;
-      case 't':
-      case 'T':
-        eventBus.emit('ui:traverse:toggle');
-        break;
-      case 'e':
-      case 'E':
-        eventBus.emit('ui:expeditions:toggle');
-        break;
-      case 'v':
-      case 'V':
-        eventBus.emit('ui:vidicon:toggle');
-        break;
-      case 'm':
-      case 'M':
-        audioService.toggleMute();
-        break;
-      default:
-        break;
-    }
-  });
+      // Reveal surface waypoint markers once descending to the landing site
+      if (scene?.waypointMarkers) {
+        setTimeout(() => {
+          scene.waypointMarkers.setVisible(true, true);
+        }, immediate ? 300 : 1600);
+      }
+
+      // Camera descend to site overview
+      const duration = immediate ? 800 : 3200;
+      scene.cameraController.setPreset('OVERVIEW', duration);
+    });
+
+    eventBus.on('artifact:selected', async ({ artifact }) => {
+      if (stateMachine.current === STATES.ENVIRONMENT || stateMachine.current === STATES.APPROACH) {
+        stateMachine.transitionTo(STATES.INSPECTION, artifact);
+      }
+      const drawer = await getDossierDrawer();
+      drawer.open(artifact);
+    });
+
+    eventBus.on('ui:traverse:toggle', async () => {
+      const modal = await getTraverseModal();
+      modal.toggle();
+    });
+
+    eventBus.on('ui:expeditions:toggle', async () => {
+      const modal = await getExpeditionsModal();
+      modal.toggle();
+    });
+
+    eventBus.on('ui:expeditions:open', async (siteId) => {
+      const modal = await getExpeditionsModal();
+      modal.open();
+      if (siteId) {
+        modal.openSite(siteId);
+      }
+    });
+
+    eventBus.on('ui:expeditions:open-flags', async () => {
+      const modal = await getExpeditionsModal();
+      modal.open();
+      modal.switchToMode('flags');
+    });
+
+    eventBus.on('ui:expeditions:open-science', async () => {
+      const modal = await getExpeditionsModal();
+      modal.open();
+      modal.switchToMode('science');
+    });
+
+    eventBus.on('ui:expeditions:open-geology', async () => {
+      const modal = await getExpeditionsModal();
+      modal.open();
+      modal.switchToMode('geology');
+    });
+
+    eventBus.on('ui:expeditions:close', () => {
+      if (expeditionsModalInstance) {
+        expeditionsModalInstance.close();
+      }
+    });
+
+    eventBus.on('dossier:closed', () => {
+      if (stateMachine.current === STATES.INSPECTION) {
+        stateMachine.transitionTo(STATES.ENVIRONMENT);
+        scene?.waypointMarkers?.setActive(null);
+      }
+    });
+
+    // Global Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      // Ignore keystrokes when typing inside form inputs
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      switch (e.key) {
+        case KEYBOARD_SHORTCUTS.CAMERA_1:
+          navigationService.setPreset('OVERVIEW');
+          break;
+        case KEYBOARD_SHORTCUTS.CAMERA_2:
+          navigationService.setPreset('EYE_LEVEL');
+          break;
+        case KEYBOARD_SHORTCUTS.CAMERA_3:
+          navigationService.setPreset('SURVEYOR_RIM');
+          break;
+        case KEYBOARD_SHORTCUTS.CAMERA_4:
+          navigationService.setPreset('ALSEP_SITE');
+          break;
+        case KEYBOARD_SHORTCUTS.CAMERA_5:
+          navigationService.setPreset('CELESTIAL_EARTH');
+          break;
+        case 't':
+        case 'T':
+          eventBus.emit('ui:traverse:toggle');
+          break;
+        case 'e':
+        case 'E':
+          eventBus.emit('ui:expeditions:toggle');
+          break;
+        case 'v':
+        case 'V':
+          eventBus.emit('ui:vidicon:toggle');
+          break;
+        case 'm':
+        case 'M':
+          audioService.toggleMute();
+          break;
+        default:
+          break;
+      }
+    });
 
     logger.info('AFTERLIGHT — Architectural refactoring active. Monument operational.');
   } catch (err) {

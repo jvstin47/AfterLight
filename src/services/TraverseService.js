@@ -26,7 +26,7 @@ class TraverseService {
   }
 
   /**
-   * Computes the mathematical SVG SVG path string for an EVA traverse.
+   * Computes the mathematical SVG path string for an EVA traverse.
    * @param {string} evaId
    * @returns {string} SVG path 'd' attribute string
    */

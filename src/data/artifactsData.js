@@ -408,8 +408,8 @@ export const ARTIFACTS = {
     schematicTitle: 'Westinghouse SEC Color Vidicon Camera Assembly',
     gallery: [
       {
-        src: 'assets/photography/intrepid_lm/AS12-46-6739_Conrad_MESA_Lunar_Module.jpg',
-        caption: 'Pete Conrad operating the MESA where the Westinghouse camera was initially deployed (NASA AS12-46-6739).'
+        src: 'assets/photography/intrepid_lm/AS12-47-6913_Conrad_MESA_Lunar_Module.jpg',
+        caption: 'Pete Conrad operating the MESA where the Westinghouse camera was initially deployed (NASA AS12-47-6913).'
       }
     ]
   }
